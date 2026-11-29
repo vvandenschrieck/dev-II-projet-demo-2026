@@ -59,11 +59,11 @@ complémentaires », puis « Exécuter quand même ».
 Installez [pipx](https://pipx.pypa.io), puis :
 
 ```
-pipx install moniteur-1.0-py3-none-any.whl
+pipx install moniteur-1.1-py3-none-any.whl
 moniteur
 ```
 
-Remplacez `1.0` par la version téléchargée. Si `pipx` utilise une version de
+Remplacez `1.1` par la version téléchargée. Si `pipx` utilise une version de
 Python antérieure à 3.12, ajoutez `--python python3.12`.
 
 - Mise à jour : `pipx install --force` suivi du nouveau fichier.
