@@ -30,6 +30,9 @@ Règles :
   `requirements.txt`.
 - Outils de vérification autorisés, inutiles pour lancer l'application : `flake8`
   et `coverage`, déclarés avec leur version dans `requirements-dev.txt`.
+- Outils de construction des livrables, autorisés dans le même cadre :
+  `setuptools` (déclaré dans `pyproject.toml`) et `pyinstaller` (déclaré dans
+  `requirements-build.txt`).
 - Aucune autre dépendance sans accord explicite.
 
 ## Structure
@@ -49,10 +52,14 @@ moniteur/
     tui_textual.py      # interface Textual
 requirements.txt        # textual
 requirements-dev.txt    # flake8, coverage
+requirements-build.txt  # pyinstaller
+pyproject.toml          # description du paquet wheel et numéro de version
+LICENSE                 # licence MIT (L-01)
+docs/installation.md    # guide d'installation joint aux releases (L-03)
 .flake8                 # configuration du contrôle de style
 .coveragerc             # configuration de la mesure de couverture
 .github/workflows/
-  pipeline.yml          # intégration continue (voir « Intégration continue »)
+  pipeline.yml          # intégration continue et livraison
 ```
 
 ## Deux interfaces pour un même domaine
@@ -200,7 +207,26 @@ dans l'ordre :
   `venv/bin/python -m flake8`, puis
   `venv/bin/python -m coverage run -m unittest discover -s tests -t .` et
   `venv/bin/python -m coverage report -m`.
-- Pas encore de livraison automatique (archive, wheel, exécutables).
+
+## Livraison
+
+| Déclencheur | Effet |
+|---|---|
+| Push sur `main`, pull request | Intégration continue seule |
+| Lancement manuel du workflow | Intégration et construction, sans publication |
+| Push d'un tag `v...` | Intégration, construction, puis release GitHub |
+
+- Trois livrables : archive du code (`git archive`), paquet wheel (installé avec
+  `pipx`) et exécutables PyInstaller pour Linux, Windows et macOS Apple Silicon.
+- Chaque livrable est essayé avant publication : les deux interfaces démarrent
+  puis quittent, sans accès au réseau. Une interface Textual qui plante se
+  termine avec le code 0 : le pipeline cherche aussi « Traceback ».
+- Publier une version : mettre à jour `version` dans `pyproject.toml`, commiter,
+  puis pousser le tag correspondant (version `1.0` → tag `v1.0`).
+  **Toujours demander l'accord de l'enseignante avant de pousser un tag `v...`.**
+- Un nouveau paquet Python sous `moniteur/` s'ajoute à `packages` dans
+  `pyproject.toml`. Un nouveau fichier nécessaire à l'utilisatrice s'ajoute à
+  l'archive dans le workflow.
 
 ## Manière de travailler
 

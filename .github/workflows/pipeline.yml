@@ -96,7 +96,10 @@ jobs:
           nom="moniteur-${GITHUB_REF_NAME//\//-}"
           mkdir -p dist
           git archive --format=zip --prefix="$nom/" -o "dist/$nom.zip" HEAD \
-            main.py moniteur requirements.txt README.md LICENSE
+            main.py moniteur requirements.txt README.md LICENSE \
+            docs/installation.md
+          # Le guide est aussi joint tel quel à la release.
+          cp docs/installation.md dist/
 
       # L'archive est essayée hors du dépôt, comme chez l'utilisatrice.
       # Les deux interfaces démarrent puis quittent, sans accès au réseau.
@@ -115,7 +118,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: livrable-archive
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/installation.md
           if-no-files-found: error
 
   wheel:
