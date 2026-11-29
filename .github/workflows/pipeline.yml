@@ -36,3 +36,22 @@ jobs:
 
       - name: Tests unitaires
         run: python -m unittest discover -s tests -t .
+
+      # Les blocs « __main__ » affichent « → ÉCHEC » sans faire échouer le
+      # programme : le pipeline cherche ce texte. Les testeurs, qui
+      # accèdent au réseau, ne sont pas lancés. Étape temporaire, jusqu'à
+      # ce que les tests unitaires remplacent ces scénarios.
+      - name: Scénarios manuels du domaine et des présentateurs
+        shell: bash
+        run: |
+          fichiers=$(grep -l '^if __name__ == "__main__":' \
+            moniteur/domaine/*.py moniteur/interface/presentateur_*.py)
+          for fichier in $fichiers; do
+            module=$(echo "${fichier%.py}" | tr / .)
+            echo "=== $module"
+            python -m "$module" | tee sortie.txt
+            if grep -q "→ ÉCHEC" sortie.txt; then
+              echo "Un scénario de $module a échoué."
+              exit 1
+            fi
+          done
