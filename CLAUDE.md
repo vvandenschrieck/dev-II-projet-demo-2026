@@ -25,8 +25,11 @@ Règles :
 - Python 3.12.
 - Domaine, testeurs et TUI simple : bibliothèque standard uniquement. Requêtes HTTP avec
   `http.client` (ne suit pas les redirections, conformément à Q-03).
-- Seule dépendance externe autorisée : `textual`, utilisée uniquement par
-  `moniteur/interface/tui_textual.py` et déclarée dans `requirements.txt`.
+- Seule dépendance externe autorisée pour l'application : `textual`, utilisée
+  uniquement par `moniteur/interface/tui_textual.py` et déclarée dans
+  `requirements.txt`.
+- Outils de vérification autorisés, inutiles pour lancer l'application : `flake8`
+  et `coverage`, déclarés avec leur version dans `requirements-dev.txt`.
 - Aucune autre dépendance sans accord explicite.
 
 ## Structure
@@ -45,6 +48,11 @@ moniteur/
     tui_simple.py       # menus en print() / input()
     tui_textual.py      # interface Textual
 requirements.txt        # textual
+requirements-dev.txt    # flake8, coverage
+.flake8                 # configuration du contrôle de style
+.coveragerc             # configuration de la mesure de couverture
+.github/workflows/
+  pipeline.yml          # intégration continue (voir « Intégration continue »)
 ```
 
 ## Deux interfaces pour un même domaine
@@ -165,6 +173,34 @@ requirements.txt        # textual
   **Toujours demander l'accord de l'enseignante avant de l'exécuter.**
 - Les interfaces se vérifient à la main, en suivant les critères d'acceptation de la page MVP.
 - Lancer les tests manuels existants des modules modifiés avant chaque commit.
+
+## Intégration continue
+
+Le workflow GitHub Actions `.github/workflows/pipeline.yml` s'exécute à chaque
+push sur `main` et à chaque pull request, sous Linux avec Python 3.12. Étapes,
+dans l'ordre :
+
+| Étape | Échec si |
+|---|---|
+| Style PEP 8 (`flake8`) | un écart est signalé |
+| Démarrage de la TUI simple sans `textual` | elle ne démarre pas |
+| Tests unitaires, mesurés avec `coverage` | un test échoue |
+| Scénarios manuels du domaine et des présentateurs | « → ÉCHEC » ou plantage |
+| Bilan de la couverture | jamais : information seulement, sans seuil |
+
+- Le pipeline n'accède à aucun site : les testeurs et `essais_reels.py` n'y sont
+  jamais lancés.
+- Les blocs de tests manuels de `moniteur/domaine/` et des présentateurs sont
+  trouvés automatiquement. Ils ne doivent pas accéder au réseau, et signaler un
+  échec par le texte « → ÉCHEC ».
+- L'étape des scénarios manuels est temporaire : elle disparaîtra quand les tests
+  unitaires les auront remplacés.
+- Mêmes contrôles en local, après
+  `venv/bin/python -m pip install -r requirements-dev.txt` :
+  `venv/bin/python -m flake8`, puis
+  `venv/bin/python -m coverage run -m unittest discover -s tests -t .` et
+  `venv/bin/python -m coverage report -m`.
+- Pas encore de livraison automatique (archive, wheel, exécutables).
 
 ## Manière de travailler
 
