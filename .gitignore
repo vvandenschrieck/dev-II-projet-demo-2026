@@ -16,3 +16,9 @@ venv/
 
 # Données de couverture
 .coverage
+
+# Livrables construits en local
+build/
+dist/
+*.egg-info/
+*.spec

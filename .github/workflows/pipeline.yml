@@ -1,13 +1,17 @@
-# Pipeline du projet : intégration continue.
-# Il s'exécute à chaque push sur main et à chaque pull request.
+# Pipeline du projet : intégration continue, puis livraison.
+# - Push sur main et pull request : intégration continue seule.
+# - Tag « v... » (ex. v1.0) : intégration, construction, puis release.
+# - Lancement manuel : intégration et construction, sans publication.
 name: Pipeline
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
-# Le pipeline lit le dépôt, il ne le modifie pas.
+# Par défaut, le pipeline lit le dépôt sans le modifier.
 permissions:
   contents: read
 
@@ -66,3 +70,70 @@ jobs:
       # Seuls les tests unitaires sont mesurés.
       - name: Bilan de la couverture des tests unitaires
         run: python -m coverage report -m
+
+  archive:
+    name: Livrable archive
+    needs: integration
+    if: >-
+      startsWith(github.ref, 'refs/tags/v')
+      || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # Seuls les fichiers utiles à l'utilisatrice, pris dans Git.
+      - name: Construire l'archive
+        shell: bash
+        run: |
+          nom="moniteur-${GITHUB_REF_NAME//\//-}"
+          mkdir -p dist
+          git archive --format=zip --prefix="$nom/" -o "dist/$nom.zip" HEAD \
+            main.py moniteur requirements.txt README.md LICENSE
+
+      # L'archive est essayée hors du dépôt, comme chez l'utilisatrice.
+      # Les deux interfaces démarrent puis quittent, sans accès au réseau.
+      - name: Vérifier l'archive
+        shell: bash
+        run: |
+          unzip -q dist/*.zip -d "$RUNNER_TEMP/essai"
+          cd "$RUNNER_TEMP"/essai/moniteur-*
+          python -m pip install -r requirements.txt
+          echo 0 | python main.py
+          TEXTUAL_PRESS=q timeout 60 python main.py --interface textual
+
+      - name: Conserver le livrable
+        uses: actions/upload-artifact@v7
+        with:
+          name: livrable-archive
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publication:
+    name: Publication de la release
+    needs: [archive]
+    # Un lancement manuel construit les livrables sans les publier.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    # Seul ce job a le droit d'écrire : il crée la release.
+    permissions:
+      contents: write
+    steps:
+      - name: Récupérer les livrables
+        uses: actions/download-artifact@v8
+        with:
+          pattern: livrable-*
+          merge-multiple: true
+          path: dist
+
+      - name: Créer la release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
