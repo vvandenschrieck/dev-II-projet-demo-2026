@@ -53,9 +53,9 @@ moniteur/
 requirements.txt        # textual
 requirements-dev.txt    # flake8, coverage
 requirements-build.txt  # pyinstaller
-construction/           # utilisé seulement pour construire les exécutables :
-                        #   certificats.py (exécuté à leur démarrage) et la
-                        #   sonde qui le vérifie dans le pipeline
+construction/           # scripts du pipeline, absents de l'application :
+                        #   certificats.py (exécuté au démarrage des
+                        #   exécutables), sa sonde, et badges.py
 pyproject.toml          # description du paquet wheel et numéro de version
 LICENSE                 # licence MIT (L-01)
 docs/installation.md    # guide d'installation joint aux releases (L-03)
@@ -210,6 +210,18 @@ dans l'ordre :
   `venv/bin/python -m flake8`, puis
   `venv/bin/python -m coverage run -m unittest discover -s tests -t .` et
   `venv/bin/python -m coverage report -m`.
+
+### Badges
+
+- Le `README.md` affiche l'état du pipeline, la version, la licence, Python,
+  puis PEP 8, les tests unitaires (réussis / total), les scénarios manuels et la
+  couverture du domaine.
+- Chaque contrôle s'exécute même après l'échec d'un précédent ; le job échoue
+  si l'un d'eux échoue.
+- `construction/badges.py` écrit un fichier JSON par indicateur. Après un push
+  sur `main`, le job « badges », seul à pouvoir écrire pour cela, remplace la
+  branche `badges` (lue par shields.io). Ne rien modifier à la main sur cette
+  branche.
 
 ## Livraison
 

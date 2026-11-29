@@ -22,3 +22,7 @@ build/
 dist/
 *.egg-info/
 *.spec
+
+# Fichiers produits pour les badges
+badges/
+couverture.json
