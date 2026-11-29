@@ -64,7 +64,7 @@ class TestStatutDisponibilite(unittest.TestCase):
             "Contact", "clientabc.be/contact"
         )
 
-    def simuler_batterie(self, mesures: list[Mesure]) -> None:
+    def simuler_batterie(self, mesures_simulees: list[Mesure]) -> None:
         """Prépare le test : donne au site une batterie de ces mesures.
 
         Ce n'est pas la méthode testée : on passe par
@@ -72,7 +72,7 @@ class TestStatutDisponibilite(unittest.TestCase):
         dans l'état voulu avant de lire son statut.
         """
         self.site.lancer_batterie(
-            [FauxTesteur(mesures)], CONFIG, Declenchement.MANUEL,
+            [FauxTesteur(mesures_simulees)], CONFIG, Declenchement.MANUEL,
             horloge_fixe,
         )
 
