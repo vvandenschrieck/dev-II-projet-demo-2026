@@ -89,6 +89,23 @@ venv\Scripts\python -m pip install -r requirements.txt
 venv\Scripts\python main.py
 ```
 
+## Journal de l'application
+
+L'application note ce qu'elle fait dans un dossier `logs` : à côté de
+l'exécutable, ou de `main.py` pour l'archive du code. Avec le paquet Python, ce
+dossier se trouve dans l'environnement créé par `pipx`, et disparaît à la
+désinstallation : choisissez plutôt un dossier avec `--dossier-logs`.
+
+| Fichier | Contenu |
+|---|---|
+| `info.log` | Actions et résultats des tests |
+| `erreur.log` | Erreurs imprévues, avec leur trace |
+| `debug.log` | Tous les détails, seulement avec `--niveau-log debug` |
+
+Un nouveau fichier est commencé chaque jour et les sept précédents sont
+conservés. Pour signaler un problème, joignez ces fichiers après les avoir
+relus : ils contiennent les adresses des sites surveillés.
+
 ## Tous les sites en « erreur TLS »
 
 L'application ne trouve alors pas les certificats qui permettent de vérifier
@@ -111,6 +128,8 @@ Elles se placent après la commande de lancement, par exemple
 | `--interface textual` | Interface plein écran ; `q` pour quitter |
 | `--dashboard` | Ouvre en plus une fenêtre, avec l'interface simple |
 | `--demo` | Ajoute des sites d'essai ; les tester contacte de vrais sites |
+| `--niveau-log debug` | Détail du journal : `debug`, `info` (par défaut), `warning` ou `error` |
+| `--dossier-logs DOSSIER` | Écrit le journal dans ce dossier |
 
 - Les tests de couche 3 utilisent la commande `ping` du système.
 - `--dashboard` demande Tkinter. Avec le paquet Python ou l'archive, il doit

@@ -50,6 +50,7 @@ moniteur/
   interface/
     tui_simple.py       # menus en print() / input()
     tui_textual.py      # interface Textual
+logs/                   # journal, créé au lancement (non suivi par Git)
 requirements.txt        # textual
 requirements-dev.txt    # flake8, coverage
 requirements-build.txt  # pyinstaller
@@ -135,6 +136,24 @@ docs/installation.md    # guide d'installation joint aux releases (L-03)
                  Exception ValueError : si le code de la classe n'existe pas.
                  Exception ValueError : si la classe n'a aucune note.
           """
+
+## Journalisation
+
+- Module `logging` de la bibliothèque standard. Chaque module qui journalise
+  déclare `logger = logging.getLogger(__name__)`.
+- Seul `main.py` configure le journal : fichiers `info.log`, `erreur.log` et, au
+  niveau DEBUG, `debug.log`, dans le dossier `logs/` de l'application (à côté de
+  l'exécutable, ou de `main.py`). Un nouveau fichier chaque jour, sept jours
+  conservés. Options `--niveau-log` (`info` par défaut) et `--dossier-logs`.
+- Aucun message à l'écran : il abîmerait les interfaces.
+- Niveaux : `DEBUG` détail des mesures et des requêtes ; `INFO` actions et
+  résultats ; `WARNING` test impossible à réaliser ; `ERROR` erreur imprévue.
+  Un site injoignable est un résultat normal, pas une erreur.
+- Messages avec des paramètres (`logger.info("Site « %s » ajouté", nom)`), sans
+  f-string. Ne jamais journaliser de secret ; les mots de passe écrits dans une
+  adresse sont masqués par `FormateurDiscret`.
+- L'écriture dans le journal n'est pas mentionnée dans les contrats : « Ne
+  modifie rien » porte sur l'état de l'application.
 
 ## Tests unitaires
 
