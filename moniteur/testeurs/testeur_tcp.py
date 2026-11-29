@@ -1,5 +1,6 @@
 """Testeur TCP : vérifie qu'un port du site accepte une connexion."""
 
+import logging
 import socket
 import time
 from datetime import datetime
@@ -9,6 +10,8 @@ from moniteur.domaine.enumerations import Couche, Verdict
 from moniteur.domaine.mesure import Mesure
 from moniteur.domaine.site import Site
 from moniteur.domaine.testeur import Testeur
+
+logger = logging.getLogger(__name__)
 
 # Port testé quand l'URI n'en indique pas, selon son schéma.
 PORTS_PAR_SCHEMA = {"http": 80, "https": 443}
@@ -61,6 +64,7 @@ class TesteurTcp(Testeur):
             diagnostic = f"URI invalide ({erreur})"
             return [Mesure(horodatage, self.couche, Verdict.KO, None,
                            diagnostic)]
+        logger.debug("Connexion TCP vers %s, port %d", hote, port)
         try:
             duree_s = self.__ouvrir_connexion(hote, port, timeout_s)
             return [Mesure(horodatage, self.couche, Verdict.OK, duree_s,
@@ -72,6 +76,7 @@ class TesteurTcp(Testeur):
         except ConnectionRefusedError:
             diagnostic = f"connexion refusée (port {port})"
         except OSError as erreur:
+            logger.debug("Échec TCP vers %s : %r", hote, erreur)
             diagnostic = f"connexion impossible : {erreur}"
         return [Mesure(horodatage, self.couche, Verdict.KO, None,
                        diagnostic)]

@@ -1,5 +1,6 @@
 """Testeur HTTP : vérifie qu'un site répond à une requête GET."""
 
+import logging
 import socket
 import ssl
 import time
@@ -17,6 +18,8 @@ from moniteur.domaine.mesure import Mesure
 from moniteur.domaine.page import Page
 from moniteur.domaine.site import Site
 from moniteur.domaine.testeur import Testeur
+
+logger = logging.getLogger(__name__)
 
 DELAI_DEPASSE = "délai dépassé"
 
@@ -74,6 +77,7 @@ class TesteurHttp(Testeur):
         self, page: Page, timeout_s: float, horodatage: datetime
     ) -> Mesure:
         """Envoie une requête GET à une page et renvoie sa mesure."""
+        logger.debug("Requête GET %s", page.uri)
         try:
             code, duree_s = self.__envoyer_get(page.uri, timeout_s)
             if code < 400:
@@ -89,9 +93,13 @@ class TesteurHttp(Testeur):
             diagnostic = "nom de domaine introuvable"
         except ConnectionRefusedError:
             diagnostic = "connexion refusée"
-        except ssl.SSLError:
+        except ssl.SSLError as erreur:
+            # La cause exacte (certificats absents, périmés...) n'apparaît
+            # que dans le journal.
+            logger.debug("Erreur TLS pour %s : %s", page.uri, erreur)
             diagnostic = "erreur TLS"
         except (OSError, HTTPException) as erreur:
+            logger.debug("Échec HTTP pour %s : %r", page.uri, erreur)
             diagnostic = f"connexion impossible : {erreur}"
         return Mesure(
             horodatage, self.couche, Verdict.KO, None, diagnostic, page

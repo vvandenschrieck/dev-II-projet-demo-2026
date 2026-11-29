@@ -1,5 +1,6 @@
 """Testeur ICMP : vérifie qu'un site répond aux sondes ping."""
 
+import logging
 import platform
 import re
 import socket
@@ -12,6 +13,8 @@ from moniteur.domaine.enumerations import Couche, Verdict
 from moniteur.domaine.mesure import Mesure
 from moniteur.domaine.site import Site
 from moniteur.domaine.testeur import Testeur
+
+logger = logging.getLogger(__name__)
 
 # Nombre de sondes envoyées par défaut (Q-04).
 NB_SONDES_PAR_DEFAUT = 6
@@ -126,8 +129,12 @@ class TesteurIcmp(Testeur):
         except socket.gaierror:
             return [self.__mesure_ko(horodatage, "nom de domaine introuvable")]
         except FileNotFoundError:
+            logger.warning(
+                "Test ping impossible : commande ping introuvable"
+            )
             return [self.__mesure_ko(horodatage, "commande ping introuvable")]
         except NotImplementedError as erreur:
+            logger.warning("Test ping impossible : %s", erreur)
             return [self.__mesure_ko(horodatage, str(erreur))]
         verdict = calculer_verdict(reussies, self.__nb_sondes)
         diagnostic = f"{reussies}/{self.__nb_sondes} sondes"
@@ -180,6 +187,9 @@ class TesteurIcmp(Testeur):
         n'est pas pris en charge.
         """
         commande = self.__commande_ping(adresse, timeout_s)
+        logger.debug(
+            "%d sondes : %s", self.__nb_sondes, " ".join(commande)
+        )
         sondes = [
             subprocess.Popen(
                 commande,
