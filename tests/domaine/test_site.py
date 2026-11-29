@@ -11,18 +11,12 @@ from moniteur.domaine.enumerations import (
     Verdict,
 )
 from moniteur.domaine.mesure import Mesure
+from moniteur.domaine.page import Page
 from moniteur.domaine.site import Site
 from moniteur.domaine.testeur import Testeur
 
 INSTANT = datetime(2026, 10, 17, 14, 30)
 CONFIG = ConfigurationTests(5.0)
-
-L3_OK = (Couche.L3, Verdict.OK)
-L3_KO = (Couche.L3, Verdict.KO)
-L4_OK = (Couche.L4, Verdict.OK)
-L4_KO = (Couche.L4, Verdict.KO)
-L7_OK = (Couche.L7, Verdict.OK)
-L7_KO = (Couche.L7, Verdict.KO)
 
 
 def horloge_fixe() -> datetime:
@@ -30,116 +24,235 @@ def horloge_fixe() -> datetime:
     return INSTANT
 
 
+def mesure(
+    couche: Couche, verdict: Verdict, page: Page | None = None
+) -> Mesure:
+    """Crée une mesure de test. Seule une mesure L7 porte sur une page."""
+    return Mesure(INSTANT, couche, verdict, None, "test", page)
+
+
 class FauxTesteur(Testeur):
-    """Testeur de test : renvoie les mesures demandées, sans réseau.
+    """Remplace les vrais testeurs : renvoie les mesures choisies."""
 
-    Un seul faux testeur produit toutes les mesures d'une batterie,
-    quelle que soit leur couche. Les mesures L7 portent sur les pages du
-    site, dans l'ordre.
-    """
-
-    def __init__(self, *resultats: tuple[Couche, Verdict]) -> None:
-        """Mémorise la couche et le verdict de chaque mesure à produire."""
-        self.__resultats = resultats
+    def __init__(self, mesures: list[Mesure]) -> None:
+        """Mémorise les mesures à renvoyer."""
+        self.__mesures = mesures
 
     @property
     def couche(self) -> Couche:
-        """Donne la couche annoncée (sans effet avec un seul testeur)."""
+        """Donne une couche (obligatoire, sans effet sur ces tests)."""
         return Couche.L3
 
     def executer(
         self, site: Site, timeout_s: float, horodatage: datetime
     ) -> list[Mesure]:
-        """Renvoie une mesure par résultat mémorisé."""
-        pages = iter(site.pages)
-        mesures = []
-        for couche, verdict in self.__resultats:
-            page = next(pages) if couche == Couche.L7 else None
-            mesures.append(
-                Mesure(horodatage, couche, verdict, None, "test", page)
-            )
-        return mesures
+        """Renvoie les mesures mémorisées, sans accéder au réseau."""
+        return self.__mesures
 
 
 class TestStatutDisponibilite(unittest.TestCase):
     """Vérifie Site.statut_disponibilite (RM-03, RM-04, RM-06).
 
-    Les identifiants C1 à C15 désignent les représentants des classes
-    d'équivalence.
+    Chaque méthode vérifie un cas, de C1 à C15.
     """
 
     def setUp(self) -> None:
-        """Crée un site à deux pages, jamais testé."""
+        """Avant chaque test : un site à deux pages, jamais testé."""
         self.site = Site("ClientABC", "clientabc.be")
-        self.site.ajouter_page("Contact", "clientabc.be/contact")
+        self.accueil = self.site.pages[0]
+        self.contact = self.site.ajouter_page(
+            "Contact", "clientabc.be/contact"
+        )
 
-    def executer_batterie(self, *resultats: tuple[Couche, Verdict]) -> None:
-        """Lance sur le site une batterie qui donne ces résultats."""
+    def lancer_batterie(self, mesures: list[Mesure]) -> None:
+        """Lance sur le site une batterie qui produit ces mesures."""
         self.site.lancer_batterie(
-            [FauxTesteur(*resultats)], CONFIG, Declenchement.MANUEL,
+            [FauxTesteur(mesures)], CONFIG, Declenchement.MANUEL,
             horloge_fixe,
         )
 
-    def verifier_statut(
-        self,
-        attendu: StatutDisponibilite,
-        cas: dict[str, tuple[tuple[Couche, Verdict], ...]],
-    ) -> None:
-        """Vérifie que chaque cas donne le statut attendu."""
-        for classe, resultats in cas.items():
-            with self.subTest(classe=classe):
-                self.executer_batterie(*resultats)
+    def test_c01_site_jamais_teste(self) -> None:
+        """C1 : un site jamais testé est INCONNU."""
+        attendu = StatutDisponibilite.INCONNU
+        obtenu = self.site.statut_disponibilite
 
-                self.assertEqual(self.site.statut_disponibilite, attendu)
+        self.assertEqual(obtenu, attendu)
 
-    def test_inconnu_si_jamais_teste(self) -> None:
-        """C1 : un site jamais testé a le statut INCONNU."""
-        self.assertEqual(
-            self.site.statut_disponibilite, StatutDisponibilite.INCONNU
-        )
+    def test_c02_batterie_sans_mesure(self) -> None:
+        """C2 : une batterie sans mesure donne INCONNU."""
+        self.lancer_batterie([])
 
-    def test_inconnu_si_batterie_sans_mesure(self) -> None:
-        """C2 : une dernière batterie sans mesure donne INCONNU."""
-        self.verifier_statut(StatutDisponibilite.INCONNU, {"C2": ()})
+        attendu = StatutDisponibilite.INCONNU
+        obtenu = self.site.statut_disponibilite
 
-    def test_disponible(self) -> None:
-        """Aucun échec, ou un échec L3 compensé : DISPONIBLE."""
-        self.verifier_statut(StatutDisponibilite.DISPONIBLE, {
-            "C3": (L3_OK, L4_OK, L7_OK, L7_OK),
-            "C4": (L3_OK,),
-            "C5": (L3_KO, L4_OK),
-            "C6": (L3_KO, L7_OK),
-        })
+        self.assertEqual(obtenu, attendu)
 
-    def test_indisponible(self) -> None:
-        """Échec L4, de toutes les pages, ou L3 non compensé."""
-        self.verifier_statut(StatutDisponibilite.INDISPONIBLE, {
-            "C7": (L3_OK, L4_KO),
-            "C8": (L4_KO, L7_OK, L7_KO),
-            "C9": (L3_OK, L4_OK, L7_KO),
-            "C10": (L3_OK, L4_OK, L7_KO, L7_KO),
-            "C11": (L3_KO,),
-            "C15": (L3_KO, L4_OK, L7_KO, L7_KO),
-        })
+    def test_c03_tout_reussit(self) -> None:
+        """C3 : les trois couches réussissent."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.OK),
+            mesure(Couche.L4, Verdict.OK),
+            mesure(Couche.L7, Verdict.OK, self.accueil),
+            mesure(Couche.L7, Verdict.OK, self.contact),
+        ])
 
-    def test_partiellement_indisponible(self) -> None:
-        """Certaines pages seulement en échec (RM-04)."""
-        self.verifier_statut(
-            StatutDisponibilite.PARTIELLEMENT_INDISPONIBLE, {
-                "C12": (L3_OK, L4_OK, L7_OK, L7_KO),
-                "C13": (L3_KO, L7_KO, L7_OK),
-            }
-        )
+        attendu = StatutDisponibilite.DISPONIBLE
+        obtenu = self.site.statut_disponibilite
 
-    def test_statut_suit_la_derniere_batterie(self) -> None:
+        self.assertEqual(obtenu, attendu)
+
+    def test_c04_seule_l3_mesuree(self) -> None:
+        """C4 : seule la couche L3 est mesurée, avec succès."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.OK),
+        ])
+
+        attendu = StatutDisponibilite.DISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c05_l3_compense_par_l4(self) -> None:
+        """C5 : un échec L3 est compensé par L4 (RM-06)."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.KO),
+            mesure(Couche.L4, Verdict.OK),
+        ])
+
+        attendu = StatutDisponibilite.DISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c06_l3_compense_par_l7(self) -> None:
+        """C6 : un échec L3 est compensé par une page."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.KO),
+            mesure(Couche.L7, Verdict.OK, self.accueil),
+        ])
+
+        attendu = StatutDisponibilite.DISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c07_echec_l4(self) -> None:
+        """C7 : un échec L4 rend le site indisponible."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.OK),
+            mesure(Couche.L4, Verdict.KO),
+        ])
+
+        attendu = StatutDisponibilite.INDISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c08_echec_l4_malgre_une_page_ok(self) -> None:
+        """C8 : un échec L4 l'emporte sur une page réussie."""
+        self.lancer_batterie([
+            mesure(Couche.L4, Verdict.KO),
+            mesure(Couche.L7, Verdict.OK, self.accueil),
+            mesure(Couche.L7, Verdict.KO, self.contact),
+        ])
+
+        attendu = StatutDisponibilite.INDISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c09_seule_page_mesuree_ko(self) -> None:
+        """C9 : la seule page mesurée échoue."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.OK),
+            mesure(Couche.L4, Verdict.OK),
+            mesure(Couche.L7, Verdict.KO, self.accueil),
+        ])
+
+        attendu = StatutDisponibilite.INDISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c10_toutes_les_pages_ko(self) -> None:
+        """C10 : toutes les pages échouent."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.OK),
+            mesure(Couche.L4, Verdict.OK),
+            mesure(Couche.L7, Verdict.KO, self.accueil),
+            mesure(Couche.L7, Verdict.KO, self.contact),
+        ])
+
+        attendu = StatutDisponibilite.INDISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c11_l3_non_compense(self) -> None:
+        """C11 : un échec L3 que rien ne compense."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.KO),
+        ])
+
+        attendu = StatutDisponibilite.INDISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c12_une_page_sur_deux_ko(self) -> None:
+        """C12 : une page sur deux échoue (RM-04)."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.OK),
+            mesure(Couche.L4, Verdict.OK),
+            mesure(Couche.L7, Verdict.OK, self.accueil),
+            mesure(Couche.L7, Verdict.KO, self.contact),
+        ])
+
+        attendu = StatutDisponibilite.PARTIELLEMENT_INDISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c13_l3_compense_et_une_page_ko(self) -> None:
+        """C13 : compenser L3 ne masque pas une page en échec."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.KO),
+            mesure(Couche.L7, Verdict.KO, self.accueil),
+            mesure(Couche.L7, Verdict.OK, self.contact),
+        ])
+
+        attendu = StatutDisponibilite.PARTIELLEMENT_INDISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_c14_derniere_batterie(self) -> None:
         """C14 : seule la dernière batterie compte."""
-        self.executer_batterie(L4_KO)
+        self.lancer_batterie([
+            mesure(Couche.L4, Verdict.KO),
+        ])
+        self.lancer_batterie([
+            mesure(Couche.L4, Verdict.OK),
+        ])
 
-        self.executer_batterie(L4_OK)
+        attendu = StatutDisponibilite.DISPONIBLE
+        obtenu = self.site.statut_disponibilite
 
-        self.assertEqual(
-            self.site.statut_disponibilite, StatutDisponibilite.DISPONIBLE
-        )
+        self.assertEqual(obtenu, attendu)
+
+    def test_c15_l3_compense_et_pages_ko(self) -> None:
+        """C15 : compenser L3 ne masque pas les pages en échec."""
+        self.lancer_batterie([
+            mesure(Couche.L3, Verdict.KO),
+            mesure(Couche.L4, Verdict.OK),
+            mesure(Couche.L7, Verdict.KO, self.accueil),
+            mesure(Couche.L7, Verdict.KO, self.contact),
+        ])
+
+        attendu = StatutDisponibilite.INDISPONIBLE
+        obtenu = self.site.statut_disponibilite
+
+        self.assertEqual(obtenu, attendu)
 
 
 if __name__ == "__main__":
