@@ -64,7 +64,8 @@ class FauxTesteur(Testeur):
 class TestStatutDisponibilite(unittest.TestCase):
     """Vérifie Site.statut_disponibilite (RM-03, RM-04, RM-06).
 
-    Les identifiants C1 à C14 désignent les classes d'équivalence.
+    Les identifiants C1 à C15 désignent les représentants des classes
+    d'équivalence.
     """
 
     def setUp(self) -> None:
@@ -118,6 +119,7 @@ class TestStatutDisponibilite(unittest.TestCase):
             "C9": (L3_OK, L4_OK, L7_KO),
             "C10": (L3_OK, L4_OK, L7_KO, L7_KO),
             "C11": (L3_KO,),
+            "C15": (L3_KO, L4_OK, L7_KO, L7_KO),
         })
 
     def test_partiellement_indisponible(self) -> None:
