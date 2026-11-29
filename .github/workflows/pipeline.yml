@@ -1,0 +1,28 @@
+# Pipeline du projet : intégration continue.
+# Il s'exécute à chaque push sur main et à chaque pull request.
+name: Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Le pipeline lit le dépôt, il ne le modifie pas.
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Intégration continue
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Tests unitaires
+        run: python -m unittest discover -s tests -t .
