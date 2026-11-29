@@ -290,25 +290,37 @@ jobs:
         timeout-minutes: 2
 
       # La machine de construction possède les certificats prévus, pas le
-      # poste de l'utilisatrice : on les masque (machine jetable) avant de
-      # lancer une sonde empaquetée comme l'application.
+      # poste de l'utilisatrice : on les masque avant de lancer une sonde
+      # empaquetée comme l'application. Ils sont toujours remis en place :
+      # sans eux, la machine ne peut plus communiquer avec GitHub et le job
+      # reste bloqué « en cours ».
       - name: Vérifier les certificats d'un exécutable
         shell: bash
         run: |
           pyinstaller --onefile --name sonde --distpath sonde \
             --runtime-hook construction/certificats.py \
             construction/sonde_certificats.py
+          masques=()
+          restaurer() {
+            for chemin in "${masques[@]}"; do
+              sudo mv "$chemin.masque" "$chemin"
+              echo "Restauré : $chemin"
+            done
+          }
+          trap restaurer EXIT
           if [ "$RUNNER_OS" != "Windows" ]; then
             for chemin in $(python -c "import ssl; \
               p = ssl.get_default_verify_paths(); \
               print(p.openssl_cafile, p.openssl_capath)"); do
               if [ -e "$chemin" ]; then
                 sudo mv "$chemin" "$chemin.masque"
+                masques+=("$chemin")
                 echo "Masqué : $chemin"
               fi
             done
           fi
           ./sonde/sonde
+        timeout-minutes: 5
 
       - name: Conserver le livrable
         uses: actions/upload-artifact@v7
