@@ -35,6 +35,7 @@ Règles :
 main.py                 # point d'assemblage : crée testeurs, configuration, registre,
                         #   puis lance l'interface choisie
 essais_reels.py         # série de tests manuels sur de vrais sites (voir « Tests manuels »)
+tests/                  # tests unitaires, rangés comme moniteur/ (voir « Tests unitaires »)
 moniteur/
   domaine/              # classes du diagramme (Site, RegistreSites, BatterieTests, Mesure,
                         #   Testeur, ConfigurationTests, énumérations) — aucun accès réseau
@@ -117,7 +118,24 @@ requirements.txt        # textual
                  Exception ValueError : si la classe n'a aucune note.
           """
 
-## Tests manuels  (les tests unitaires viendront plus tard)
+## Tests unitaires
+
+- Bibliothèque `unittest` uniquement (bibliothèque standard).
+- Le dossier `tests/` reproduit l'arborescence de `moniteur/`, avec un fichier
+  `test_<module>.py` par module (`moniteur/domaine/page.py` →
+  `tests/domaine/test_page.py`).
+- Noms des tests et docstrings en français ; ils décrivent le comportement vérifié.
+- Les cas de test viennent des contrats (`POST` et lignes `Exception`). Seule
+  l'interface publique est testée.
+- Pour une exception, vérifier son type et non son message.
+- Aucun accès au réseau : utiliser un faux testeur et une fausse horloge.
+- Lancement depuis la racine du projet : `venv/bin/python -m unittest`, avant
+  chaque commit.
+- Quand les tests unitaires d'un module couvrent ses scénarios manuels, son bloc
+  `if __name__ == "__main__":` est retiré. Les autres modules gardent le leur en
+  attendant.
+
+## Tests manuels
 
 - Un bloc `if __name__ == "__main__":` n'est ajouté à un module que s'il a un réel
   intérêt pédagogique : montrer un comportement non évident, une règle métier
