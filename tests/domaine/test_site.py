@@ -64,8 +64,13 @@ class TestStatutDisponibilite(unittest.TestCase):
             "Contact", "clientabc.be/contact"
         )
 
-    def lancer_batterie(self, mesures: list[Mesure]) -> None:
-        """Lance sur le site une batterie qui produit ces mesures."""
+    def simuler_batterie(self, mesures: list[Mesure]) -> None:
+        """Prépare le test : donne au site une batterie de ces mesures.
+
+        Ce n'est pas la méthode testée : on passe par
+        Site.lancer_batterie, avec un faux testeur, pour mettre le site
+        dans l'état voulu avant de lire son statut.
+        """
         self.site.lancer_batterie(
             [FauxTesteur(mesures)], CONFIG, Declenchement.MANUEL,
             horloge_fixe,
@@ -80,7 +85,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c02_batterie_sans_mesure(self) -> None:
         """C2 : une batterie sans mesure donne INCONNU."""
-        self.lancer_batterie([])
+        self.simuler_batterie([])
 
         attendu = StatutDisponibilite.INCONNU
         obtenu = self.site.statut_disponibilite
@@ -89,7 +94,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c03_tout_reussit(self) -> None:
         """C3 : les trois couches réussissent."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.OK),
             mesure(Couche.L4, Verdict.OK),
             mesure(Couche.L7, Verdict.OK, self.accueil),
@@ -103,7 +108,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c04_seule_l3_mesuree(self) -> None:
         """C4 : seule la couche L3 est mesurée, avec succès."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.OK),
         ])
 
@@ -114,7 +119,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c05_l3_compense_par_l4(self) -> None:
         """C5 : un échec L3 est compensé par L4 (RM-06)."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.KO),
             mesure(Couche.L4, Verdict.OK),
         ])
@@ -126,7 +131,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c06_l3_compense_par_l7(self) -> None:
         """C6 : un échec L3 est compensé par une page."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.KO),
             mesure(Couche.L7, Verdict.OK, self.accueil),
         ])
@@ -138,7 +143,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c07_echec_l4(self) -> None:
         """C7 : un échec L4 rend le site indisponible."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.OK),
             mesure(Couche.L4, Verdict.KO),
         ])
@@ -150,7 +155,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c08_echec_l4_malgre_une_page_ok(self) -> None:
         """C8 : un échec L4 l'emporte sur une page réussie."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L4, Verdict.KO),
             mesure(Couche.L7, Verdict.OK, self.accueil),
             mesure(Couche.L7, Verdict.KO, self.contact),
@@ -163,7 +168,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c09_seule_page_mesuree_ko(self) -> None:
         """C9 : la seule page mesurée échoue."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.OK),
             mesure(Couche.L4, Verdict.OK),
             mesure(Couche.L7, Verdict.KO, self.accueil),
@@ -176,7 +181,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c10_toutes_les_pages_ko(self) -> None:
         """C10 : toutes les pages échouent."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.OK),
             mesure(Couche.L4, Verdict.OK),
             mesure(Couche.L7, Verdict.KO, self.accueil),
@@ -190,7 +195,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c11_l3_non_compense(self) -> None:
         """C11 : un échec L3 que rien ne compense."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.KO),
         ])
 
@@ -201,7 +206,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c12_une_page_sur_deux_ko(self) -> None:
         """C12 : une page sur deux échoue (RM-04)."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.OK),
             mesure(Couche.L4, Verdict.OK),
             mesure(Couche.L7, Verdict.OK, self.accueil),
@@ -215,7 +220,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c13_l3_compense_et_une_page_ko(self) -> None:
         """C13 : compenser L3 ne masque pas une page en échec."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.KO),
             mesure(Couche.L7, Verdict.KO, self.accueil),
             mesure(Couche.L7, Verdict.OK, self.contact),
@@ -228,10 +233,10 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c14_derniere_batterie(self) -> None:
         """C14 : seule la dernière batterie compte."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L4, Verdict.KO),
         ])
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L4, Verdict.OK),
         ])
 
@@ -242,7 +247,7 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_c15_l3_compense_et_pages_ko(self) -> None:
         """C15 : compenser L3 ne masque pas les pages en échec."""
-        self.lancer_batterie([
+        self.simuler_batterie([
             mesure(Couche.L3, Verdict.KO),
             mesure(Couche.L4, Verdict.OK),
             mesure(Couche.L7, Verdict.KO, self.accueil),
