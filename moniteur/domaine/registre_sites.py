@@ -1,8 +1,11 @@
 """Registre des sites : point d'entrée unique du domaine."""
 
+import logging
 from collections.abc import Callable
 
 from moniteur.domaine.site import Site
+
+logger = logging.getLogger(__name__)
 
 
 class RegistreSites:
@@ -78,6 +81,9 @@ class RegistreSites:
             )
         site.abonner(self.__notifier)
         self.__sites.append(site)
+        logger.info(
+            "Site « %s » ajouté : %s", site.nom, site.uri_principale
+        )
         self.__notifier()
         return site
 

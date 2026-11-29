@@ -1,5 +1,6 @@
 """Site : site web surveillé, avec l'historique de ses batteries."""
 
+import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
@@ -17,6 +18,8 @@ from moniteur.domaine.page import SCHEMA_PAR_DEFAUT, Page
 from moniteur.domaine.testeur import Testeur
 
 NOM_PAGE_PRINCIPALE = "Page d'accueil"
+
+logger = logging.getLogger(__name__)
 
 
 class Site:
@@ -127,9 +130,13 @@ class Site:
                 raise ValueError(
                     f"La page « {page.nom} » a déjà l'URI {page.uri}."
                 )
+        ancien_nom = self.__nom
         self.__nom = nom
         self.__uri_principale = uri
         self.__pages[0]._changer_uri(uri)
+        logger.info(
+            "Site « %s » modifié : nom « %s », URI %s", ancien_nom, nom, uri
+        )
         self.__notifier()
 
     def __valider(self, nom: str, uri_principale: str) -> tuple[str, str]:
@@ -189,6 +196,10 @@ class Site:
                     f"{existante.uri}."
                 )
         self.__pages.append(page)
+        logger.info(
+            "Page « %s » ajoutée au site « %s » : %s",
+            page.nom, self.__nom, page.uri,
+        )
         self.__notifier()
         return page
 
@@ -214,6 +225,9 @@ class Site:
                 "La page principale ne peut pas être supprimée."
             )
         self.__pages.remove(page)
+        logger.info(
+            "Page « %s » supprimée du site « %s »", page.nom, self.__nom
+        )
         self.__notifier()
 
     def __chercher_page(self, nom: str) -> Page | None:
@@ -471,6 +485,10 @@ class Site:
                 "Une batterie de tests demande au moins un testeur."
             )
         batterie = BatterieTests(horloge(), declenchement)
+        logger.info(
+            "Test de « %s » lancé (%s)",
+            self.__nom, declenchement.name.lower(),
+        )
         for testeur in self.__trier_par_couche(testeurs):
             if batterie.interrompue:
                 break
@@ -478,9 +496,24 @@ class Site:
                 self, config.timeout_s, batterie.horodatage
             )
             batterie.ajouter(mesures)
+            self.__journaliser(mesures)
         self.__historique.append(batterie)
+        logger.info(
+            "Test de « %s » terminé : %s",
+            self.__nom, self.statut_disponibilite.name,
+        )
         self.__notifier()
         return batterie
+
+    def __journaliser(self, mesures: list[Mesure]) -> None:
+        """Note le détail de chaque mesure dans le journal (niveau DEBUG)."""
+        for mesure in mesures:
+            cible = "hôte" if mesure.page is None else mesure.page.nom
+            logger.debug(
+                "Mesure %s de « %s » (%s) : %s, durée %s s, diagnostic %s",
+                mesure.couche.name, self.__nom, cible, mesure.verdict.name,
+                mesure.duree_s, mesure.diagnostic,
+            )
 
     def __a_un_echec(
         self, mesures: tuple[Mesure, ...], couche: Couche

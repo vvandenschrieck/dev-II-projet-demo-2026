@@ -260,5 +260,96 @@ class TestStatutDisponibilite(unittest.TestCase):
         self.assertEqual(obtenu, attendu)
 
 
+class TestJournalSite(unittest.TestCase):
+    """Vérifie les messages écrits dans le journal par un site."""
+
+    def setUp(self) -> None:
+        """Avant chaque test : un site avec sa seule page principale."""
+        self.site = Site("ClientABC", "clientabc.be")
+
+    def test_lancement_et_resultat_d_un_test(self) -> None:
+        """Un test lancé est noté au début et à la fin (niveau INFO)."""
+        testeur = FauxTesteur([mesure(Couche.L4, Verdict.OK)])
+
+        with self.assertLogs("moniteur.domaine.site", "INFO") as journal:
+            self.site.lancer_batterie(
+                [testeur], CONFIG, Declenchement.MANUEL, horloge_fixe
+            )
+
+        attendu = [
+            "INFO:moniteur.domaine.site:"
+            "Test de « ClientABC » lancé (manuel)",
+            "INFO:moniteur.domaine.site:"
+            "Test de « ClientABC » terminé : DISPONIBLE",
+        ]
+        obtenu = journal.output
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_detail_d_une_mesure(self) -> None:
+        """Chaque mesure est détaillée au niveau DEBUG."""
+        testeur = FauxTesteur([mesure(Couche.L4, Verdict.KO)])
+
+        with self.assertLogs("moniteur.domaine.site", "DEBUG") as journal:
+            self.site.lancer_batterie(
+                [testeur], CONFIG, Declenchement.MANUEL, horloge_fixe
+            )
+
+        attendu = (
+            "DEBUG:moniteur.domaine.site:Mesure L4 de « ClientABC » (hôte) "
+            ": KO, durée None s, diagnostic test"
+        )
+        obtenu = journal.output[1]
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_page_ajoutee(self) -> None:
+        """L'ajout d'une page est noté."""
+        with self.assertLogs("moniteur.domaine.site", "INFO") as journal:
+            self.site.ajouter_page("Contact", "clientabc.be/contact")
+
+        attendu = [
+            "INFO:moniteur.domaine.site:Page « Contact » ajoutée au site "
+            "« ClientABC » : https://clientabc.be/contact",
+        ]
+        obtenu = journal.output
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_page_supprimee(self) -> None:
+        """La suppression d'une page est notée."""
+        self.site.ajouter_page("Contact", "clientabc.be/contact")
+
+        with self.assertLogs("moniteur.domaine.site", "INFO") as journal:
+            self.site.supprimer_page("Contact")
+
+        attendu = [
+            "INFO:moniteur.domaine.site:"
+            "Page « Contact » supprimée du site « ClientABC »",
+        ]
+        obtenu = journal.output
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_site_modifie(self) -> None:
+        """La modification d'un site est notée, avec son ancien nom."""
+        with self.assertLogs("moniteur.domaine.site", "INFO") as journal:
+            self.site.modifier("ClientXYZ", "clientxyz.be")
+
+        attendu = [
+            "INFO:moniteur.domaine.site:Site « ClientABC » modifié : "
+            "nom « ClientXYZ », URI https://clientxyz.be",
+        ]
+        obtenu = journal.output
+
+        self.assertEqual(obtenu, attendu)
+
+    def test_refus_sans_message(self) -> None:
+        """Une action refusée ne note aucun changement."""
+        with self.assertNoLogs("moniteur.domaine.site", "INFO"):
+            with self.assertRaises(ValueError):
+                self.site.supprimer_page("Page d'accueil")
+
+
 if __name__ == "__main__":
     unittest.main()
