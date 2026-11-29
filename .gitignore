@@ -26,3 +26,6 @@ dist/
 # Fichiers produits pour les badges
 badges/
 couverture.json
+
+# Journal de l'application
+logs/

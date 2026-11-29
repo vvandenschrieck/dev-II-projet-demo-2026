@@ -11,12 +11,19 @@ affiche l'état des sites et permet de lancer des tests ; elle se combine
 avec l'interface simple.
 L'option --demo ajoute au registre des sites d'essai, pour tester
 l'application sans les saisir (voir docs/verification-manuelle.md).
+L'application écrit son journal dans le dossier « logs » de
+l'application ; les options --niveau-log et --dossier-logs le règlent.
 """
 
 import argparse
+import logging
+import re
 import signal
+import sys
 import threading
 from datetime import datetime
+from logging.handlers import TimedRotatingFileHandler
+from pathlib import Path
 
 from moniteur.domaine.configuration_tests import ConfigurationTests
 from moniteur.domaine.registre_sites import RegistreSites
@@ -49,14 +56,123 @@ SITES_DEMO = (
 )
 
 
+NIVEAUX_LOG = {
+    "debug": logging.DEBUG,
+    "info": logging.INFO,
+    "warning": logging.WARNING,
+    "error": logging.ERROR,
+}
+FORMAT_LOG = (
+    "%(asctime)s %(levelname)s %(name)s [%(threadName)s] %(message)s"
+)
+# Nombre de journaux des jours précédents conservés, pour chaque fichier.
+NB_ANCIENS_LOGS = 7
+# Mots de passe écrits dans une adresse (« https://nom:secret@hote ») ou
+# repris dans le message d'erreur qu'elle provoque.
+MOTIFS_MOT_DE_PASSE = (
+    re.compile(r"(://[^/\s:]*:)[^/\s]*(?=@)"),
+    re.compile(r"(nonnumeric port: ')[^\s']*(?=@)"),
+)
+
+logger = logging.getLogger(__name__)
+
+
+class FormateurDiscret(logging.Formatter):
+    """Met en forme les messages du journal en masquant les mots de passe.
+
+    INVARIANT : aucun texte produit ne contient le mot de passe d'une
+    adresse reconnue par MOTIFS_MOT_DE_PASSE.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        """Met en forme un message, trace d'erreur comprise.
+
+        PRE : aucune.
+        POST : renvoie le texte du message, où chaque mot de passe reconnu
+               est remplacé par « *** ». Ne modifie pas le message.
+        """
+        texte = super().format(record)
+        for motif in MOTIFS_MOT_DE_PASSE:
+            texte = motif.sub(r"\1***", texte)
+        return texte
+
+
+def dossier_application() -> Path:
+    """Donne le dossier dans lequel se trouve l'application.
+
+    PRE : aucune.
+    POST : renvoie le dossier de l'exécutable pour un exécutable
+           autonome, et le dossier de ce module sinon. Ne modifie rien.
+    """
+    if getattr(sys, "frozen", False):
+        # __file__ désignerait un dossier temporaire, effacé à la sortie.
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def configurer_journal(dossier: Path, niveau: int) -> None:
+    """Envoie les messages du journal dans des fichiers de dossier.
+
+    Un fichier par niveau : chacun reçoit les messages de son niveau et
+    des niveaux plus graves. Chaque jour, un nouveau fichier est
+    commencé ; les NB_ANCIENS_LOGS précédents sont conservés. Rien n'est
+    écrit à l'écran, pour ne pas abîmer les interfaces.
+
+    PRE : niveau est une valeur de NIVEAUX_LOG ; la fonction n'a pas
+          encore été appelée.
+    POST : dossier existe. Les messages de niveau au moins égal à niveau
+           sont ajoutés à info.log (à partir de INFO) et à erreur.log (à
+           partir de ERROR), et aussi à debug.log si niveau vaut DEBUG.
+           Exception OSError : si le dossier ou un fichier ne peut pas
+           être créé.
+    """
+    dossier.mkdir(parents=True, exist_ok=True)
+    fichiers = [("info.log", logging.INFO), ("erreur.log", logging.ERROR)]
+    if niveau == logging.DEBUG:
+        fichiers.append(("debug.log", logging.DEBUG))
+    formateur = FormateurDiscret(FORMAT_LOG)
+    gestionnaires = []
+    for nom, seuil in fichiers:
+        gestionnaire = TimedRotatingFileHandler(
+            dossier / nom, when="midnight", backupCount=NB_ANCIENS_LOGS,
+            encoding="utf-8",
+        )
+        gestionnaire.setLevel(max(seuil, niveau))
+        gestionnaire.setFormatter(formateur)
+        gestionnaires.append(gestionnaire)
+    racine = logging.getLogger()
+    racine.setLevel(niveau)
+    for gestionnaire in gestionnaires:
+        racine.addHandler(gestionnaire)
+
+
+def activer_journal(dossier: Path, niveau: int) -> None:
+    """Configure le journal, sans empêcher l'application de démarrer.
+
+    PRE : niveau est une valeur de NIVEAUX_LOG ; le journal n'est pas
+          encore configuré.
+    POST : le journal est configuré (voir configurer_journal). Si ses
+           fichiers ne peuvent pas être créés, un avertissement est écrit
+           sur la sortie d'erreur et aucun message n'est conservé.
+    """
+    try:
+        configurer_journal(dossier, niveau)
+    except OSError as erreur:
+        sys.stderr.write(f"Journal désactivé : {erreur}\n")
+        logging.getLogger().addHandler(logging.NullHandler())
+
+
 def lire_arguments() -> argparse.Namespace:
     """Lit les arguments de la ligne de commande et les renvoie.
 
     PRE : aucune.
     POST : renvoie les arguments lus : l'attribut interface vaut
-           « simple » (par défaut) ou « textual », et l'attribut demo
-           vaut True si --demo est présent, et l'attribut dashboard vaut True
-           si --dashboard est présent. Ne modifie rien.
+           « simple » (par défaut) ou « textual », l'attribut demo vaut
+           True si --demo est présent, l'attribut dashboard vaut True si
+           --dashboard est présent, l'attribut niveau_log vaut une clé de
+           NIVEAUX_LOG (« info » par défaut) et l'attribut dossier_logs
+           vaut le dossier donné, ou le dossier « logs » de
+           l'application. Ne modifie rien.
            Exception SystemExit : si les arguments sont invalides (dont
            --dashboard avec une autre interface que « simple ») ou si
            l'aide est demandée (comportement d'argparse).
@@ -79,6 +195,18 @@ def lire_arguments() -> argparse.Namespace:
         "--dashboard",
         action="store_true",
         help="ouvre le dashboard (avec l'interface simple)",
+    )
+    analyseur.add_argument(
+        "--niveau-log",
+        choices=list(NIVEAUX_LOG),
+        default="info",
+        help="détail du journal (par défaut : info)",
+    )
+    analyseur.add_argument(
+        "--dossier-logs",
+        type=Path,
+        default=dossier_application() / "logs",
+        help="dossier du journal (par défaut : logs, avec l'application)",
     )
     arguments = analyseur.parse_args()
     if arguments.dashboard and arguments.interface != "simple":
@@ -150,9 +278,11 @@ def main() -> None:
     """Assemble l'application et lance l'interface choisie.
 
     PRE : aucune.
-    POST : crée les testeurs ICMP, TCP et HTTP, la configuration
-           (TIMEOUT_S, FENETRE_PERFORMANCE_MIN) et un registre vide,
-           auquel elle ajoute les sites d'essai si --demo est présent.
+    POST : configure le journal (voir activer_journal), qui note le
+           démarrage et l'arrêt. Crée les testeurs ICMP, TCP et HTTP, la
+           configuration (TIMEOUT_S, FENETRE_PERFORMANCE_MIN) et un
+           registre vide, auquel elle ajoute les sites d'essai si --demo
+           est présent.
            Lance ensuite l'interface choisie avec l'horloge système, et le
            dashboard si --dashboard est présent (voir
            lancer_avec_dashboard). Ne rend la main que lorsque
@@ -165,6 +295,13 @@ def main() -> None:
            tkinter n'est pas installé.
     """
     arguments = lire_arguments()
+    activer_journal(
+        arguments.dossier_logs, NIVEAUX_LOG[arguments.niveau_log]
+    )
+    logger.info(
+        "Démarrage : interface %s, dashboard %s",
+        arguments.interface, "oui" if arguments.dashboard else "non",
+    )
     testeurs = [TesteurIcmp(), TesteurTcp(), TesteurHttp()]
     config = ConfigurationTests(
         TIMEOUT_S, fenetre_performance_min=FENETRE_PERFORMANCE_MIN
@@ -186,6 +323,7 @@ def main() -> None:
         tui_textual.lancer(
             registre, testeurs, config, datetime.now, FREQUENCE_MIN
         )
+    logger.info("Arrêt de l'application")
 
 
 if __name__ == "__main__":
