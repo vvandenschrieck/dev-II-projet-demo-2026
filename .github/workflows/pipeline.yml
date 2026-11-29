@@ -71,6 +71,8 @@ jobs:
       - name: Bilan de la couverture des tests unitaires
         run: python -m coverage report -m
 
+  # Une interface Textual qui plante se termine avec le code 0 : les
+  # vérifications cherchent aussi « Traceback » dans sa sortie.
   archive:
     name: Livrable archive
     needs: integration
@@ -105,7 +107,9 @@ jobs:
           cd "$RUNNER_TEMP"/essai/moniteur-*
           python -m pip install -r requirements.txt
           echo 0 | python main.py
-          TEXTUAL_PRESS=q timeout 60 python main.py --interface textual
+          TEXTUAL_PRESS=q timeout 60 python main.py --interface textual \
+            > textual.log 2>&1 || { cat textual.log; exit 1; }
+          if grep -q Traceback textual.log; then cat textual.log; exit 1; fi
 
       - name: Conserver le livrable
         uses: actions/upload-artifact@v7
@@ -153,7 +157,9 @@ jobs:
           "$RUNNER_TEMP/essai/bin/python" -m pip install dist/*.whl
           cd "$RUNNER_TEMP"
           echo 0 | essai/bin/moniteur
-          TEXTUAL_PRESS=q timeout 60 essai/bin/moniteur --interface textual
+          TEXTUAL_PRESS=q timeout 60 essai/bin/moniteur --interface textual \
+            > textual.log 2>&1 || { cat textual.log; exit 1; }
+          if grep -q Traceback textual.log; then cat textual.log; exit 1; fi
 
       - name: Conserver le livrable
         uses: actions/upload-artifact@v7
@@ -207,7 +213,9 @@ jobs:
           PROGRAMME: ./dist/moniteur-${{ matrix.systeme }}
         run: |
           echo 0 | "$PROGRAMME" --demo
-          TEXTUAL_PRESS=q "$PROGRAMME" --demo --interface textual
+          TEXTUAL_PRESS=q "$PROGRAMME" --demo --interface textual \
+            > textual.log 2>&1 || { cat textual.log; exit 1; }
+          if grep -q Traceback textual.log; then cat textual.log; exit 1; fi
         timeout-minutes: 2
 
       - name: Conserver le livrable
