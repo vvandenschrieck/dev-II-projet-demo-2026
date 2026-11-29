@@ -129,8 +129,10 @@ requirements.txt        # textual
   l'interface publique est testée.
 - Pour une exception, vérifier son type et non son message.
 - Aucun accès au réseau : utiliser un faux testeur et une fausse horloge.
-- Lancement depuis la racine du projet : `venv/bin/python -m unittest`, avant
-  chaque commit.
+- Lancement depuis la racine du projet, avant chaque commit :
+  `venv/bin/python -m unittest discover -s tests -t .`
+  (sans `-s tests`, le motif `test*.py` fait aussi importer les modules
+  `testeur*.py` de l'application).
 - Quand les tests unitaires d'un module couvrent ses scénarios manuels, son bloc
   `if __name__ == "__main__":` est retiré. Les autres modules gardent le leur en
   attendant.
