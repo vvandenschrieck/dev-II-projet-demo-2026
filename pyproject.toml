@@ -1,0 +1,31 @@
+# Description du paquet installable (wheel), construit par le pipeline.
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "moniteur"
+version = "1.0"
+description = "Surveillance de sites web"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dynamic = ["dependencies"]
+
+# La commande « moniteur » appelle la fonction main de main.py.
+[project.scripts]
+moniteur = "main:main"
+
+[tool.setuptools]
+py-modules = ["main"]
+packages = [
+    "moniteur",
+    "moniteur.domaine",
+    "moniteur.interface",
+    "moniteur.testeurs",
+]
+
+# Les dépendances ne sont écrites qu'à un endroit.
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }

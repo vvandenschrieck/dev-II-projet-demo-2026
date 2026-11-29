@@ -114,9 +114,57 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
+  wheel:
+    name: Livrable wheel
+    needs: integration
+    if: >-
+      startsWith(github.ref, 'refs/tags/v')
+      || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Vérifier que le tag correspond à la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(python -c "import tomllib; \
+            print(tomllib.load(open('pyproject.toml', 'rb'))\
+            ['project']['version'])")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "Tag $GITHUB_REF_NAME, mais pyproject.toml dit $version."
+            exit 1
+          fi
+
+      - name: Construire le wheel
+        run: python -m pip wheel . --no-deps --wheel-dir dist
+
+      # Installé dans un environnement neuf, hors du dépôt.
+      - name: Vérifier le wheel
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/essai"
+          "$RUNNER_TEMP/essai/bin/python" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          echo 0 | essai/bin/moniteur
+          TEXTUAL_PRESS=q timeout 60 essai/bin/moniteur --interface textual
+
+      - name: Conserver le livrable
+        uses: actions/upload-artifact@v7
+        with:
+          name: livrable-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+
   publication:
     name: Publication de la release
-    needs: [archive]
+    needs: [archive, wheel]
     # Un lancement manuel construit les livrables sans les publier.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
