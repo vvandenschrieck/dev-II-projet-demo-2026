@@ -206,10 +206,13 @@ jobs:
 
       # textual et rich chargent des modules à la demande : PyInstaller
       # ne les devine pas, il faut les inclure en entier.
+      # construction/certificats.py permet à l'exécutable de trouver les
+      # certificats du poste, sans quoi les tests HTTPS échouent.
       - name: Construire l'exécutable
         run: >-
           pyinstaller --onefile --name moniteur-${{ matrix.systeme }}
-          --collect-all textual --collect-all rich main.py
+          --collect-all textual --collect-all rich
+          --runtime-hook construction/certificats.py main.py
 
       # --demo fait afficher des sites, sans les tester avant de quitter.
       - name: Vérifier l'exécutable
@@ -222,6 +225,27 @@ jobs:
             > textual.log 2>&1 || { cat textual.log; exit 1; }
           if grep -q Traceback textual.log; then cat textual.log; exit 1; fi
         timeout-minutes: 2
+
+      # La machine de construction possède les certificats prévus, pas le
+      # poste de l'utilisatrice : on les masque (machine jetable) avant de
+      # lancer une sonde empaquetée comme l'application.
+      - name: Vérifier les certificats d'un exécutable
+        shell: bash
+        run: |
+          pyinstaller --onefile --name sonde --distpath sonde \
+            --runtime-hook construction/certificats.py \
+            construction/sonde_certificats.py
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            for chemin in $(python -c "import ssl; \
+              p = ssl.get_default_verify_paths(); \
+              print(p.openssl_cafile, p.openssl_capath)"); do
+              if [ -e "$chemin" ]; then
+                sudo mv "$chemin" "$chemin.masque"
+                echo "Masqué : $chemin"
+              fi
+            done
+          fi
+          ./sonde/sonde
 
       - name: Conserver le livrable
         uses: actions/upload-artifact@v7

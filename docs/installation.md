@@ -89,6 +89,17 @@ venv\Scripts\python -m pip install -r requirements.txt
 venv\Scripts\python main.py
 ```
 
+## Tous les sites en « erreur TLS »
+
+L'application ne trouve alors pas les certificats qui permettent de vérifier
+les sites en HTTPS.
+
+- Exécutable macOS ou Linux : indiquez le fichier de certificats du système,
+  par exemple `SSL_CERT_FILE=/etc/ssl/cert.pem ./moniteur-macos-arm64`.
+- Python installé depuis python.org sur macOS : lancez
+  « Install Certificates.command », dans le dossier de Python 3.12 des
+  applications.
+
 ## Options de lancement
 
 Elles se placent après la commande de lancement, par exemple

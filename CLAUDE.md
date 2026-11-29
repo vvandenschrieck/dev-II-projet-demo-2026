@@ -53,6 +53,9 @@ moniteur/
 requirements.txt        # textual
 requirements-dev.txt    # flake8, coverage
 requirements-build.txt  # pyinstaller
+construction/           # utilisé seulement pour construire les exécutables :
+                        #   certificats.py (exécuté à leur démarrage) et la
+                        #   sonde qui le vérifie dans le pipeline
 pyproject.toml          # description du paquet wheel et numéro de version
 LICENSE                 # licence MIT (L-01)
 docs/installation.md    # guide d'installation joint aux releases (L-03)
@@ -221,6 +224,9 @@ dans l'ordre :
 - Chaque livrable est essayé avant publication : les deux interfaces démarrent
   puis quittent, sans accès au réseau. Une interface Textual qui plante se
   termine avec le code 0 : le pipeline cherche aussi « Traceback ».
+- Les exécutables désignent au démarrage les certificats du système
+  (`construction/certificats.py`) ; le pipeline le vérifie sans réseau, avec
+  une sonde, après avoir masqué ceux de la machine de construction.
 - Publier une version : mettre à jour `version` dans `pyproject.toml`, commiter,
   puis pousser le tag correspondant (version `1.0` → tag `v1.0`).
   **Toujours demander l'accord de l'enseignante avant de pousser un tag `v...`.**
