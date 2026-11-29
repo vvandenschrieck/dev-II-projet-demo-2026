@@ -41,7 +41,7 @@ jobs:
           echo 0 | python main.py
 
       - name: Tests unitaires
-        run: python -m unittest discover -s tests -t .
+        run: python -m coverage run -m unittest discover -s tests -t .
 
       # Les blocs « __main__ » affichent « → ÉCHEC » sans faire échouer le
       # programme : le pipeline cherche ce texte. Les testeurs, qui
@@ -61,3 +61,8 @@ jobs:
               exit 1
             fi
           done
+
+      # Information seulement : aucun seuil ne fait échouer le pipeline.
+      # Seuls les tests unitaires sont mesurés.
+      - name: Bilan de la couverture des tests unitaires
+        run: python -m coverage report -m

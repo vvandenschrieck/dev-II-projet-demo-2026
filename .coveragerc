@@ -1,0 +1,9 @@
+# Mesure de la couverture des tests unitaires.
+[run]
+branch = True
+source = moniteur
+
+[report]
+# Les blocs de tests manuels ne comptent pas.
+exclude_also =
+    if __name__ == .__main__.:

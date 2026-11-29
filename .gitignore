@@ -13,3 +13,6 @@ venv/
 
 # PyCharm
 .idea/
+
+# Données de couverture
+.coverage
