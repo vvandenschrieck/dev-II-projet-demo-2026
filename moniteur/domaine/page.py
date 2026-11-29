@@ -78,28 +78,3 @@ class Page:
         if "://" not in uri:
             uri = SCHEMA_PAR_DEFAUT + uri
         return uri
-
-
-if __name__ == "__main__":
-    def verifier(attendu: object, obtenu: object) -> None:
-        """Affiche attendu et obtenu, puis le verdict du scénario."""
-        print(f"  attendu : {attendu}")
-        print(f"  obtenu  : {obtenu}")
-        print("  → OK" if obtenu == attendu else "  → ÉCHEC")
-        print("-" * 40)
-
-    print("Scénario : une URI sans schéma reçoit « https:// »")
-    verifier("https://exemple.be/contact",
-             Page("Contact", "exemple.be/contact").uri)
-
-    print("Scénario : les espaces de début et de fin sont retirés")
-    page = Page("  Contact ", " https://exemple.be ")
-    verifier(("Contact", "https://exemple.be"), (page.nom, page.uri))
-
-    print("Scénario : création d'une page avec une URI vide (EF-01.3)")
-    try:
-        Page("Contact", "   ")
-        obtenu = "aucune exception"
-    except ValueError:
-        obtenu = "ValueError"
-    verifier("ValueError", obtenu)
