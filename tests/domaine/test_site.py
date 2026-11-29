@@ -72,7 +72,7 @@ class TestStatutDisponibilite(unittest.TestCase):
         self.site = Site("ClientABC", "clientabc.be")
         self.site.ajouter_page("Contact", "clientabc.be/contact")
 
-    def tester(self, *resultats: tuple[Couche, Verdict]) -> None:
+    def executer_batterie(self, *resultats: tuple[Couche, Verdict]) -> None:
         """Lance sur le site une batterie qui donne ces résultats."""
         self.site.lancer_batterie(
             [FauxTesteur(*resultats)], CONFIG, Declenchement.MANUEL,
@@ -87,7 +87,7 @@ class TestStatutDisponibilite(unittest.TestCase):
         """Vérifie que chaque cas donne le statut attendu."""
         for classe, resultats in cas.items():
             with self.subTest(classe=classe):
-                self.tester(*resultats)
+                self.executer_batterie(*resultats)
 
                 self.assertEqual(self.site.statut_disponibilite, attendu)
 
@@ -131,9 +131,9 @@ class TestStatutDisponibilite(unittest.TestCase):
 
     def test_statut_suit_la_derniere_batterie(self) -> None:
         """C14 : seule la dernière batterie compte."""
-        self.tester(L4_KO)
+        self.executer_batterie(L4_KO)
 
-        self.tester(L4_OK)
+        self.executer_batterie(L4_OK)
 
         self.assertEqual(
             self.site.statut_disponibilite, StatutDisponibilite.DISPONIBLE
