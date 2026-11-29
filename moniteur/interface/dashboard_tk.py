@@ -7,12 +7,14 @@ présentateur et lui transmet les clics (voir presentateur_dashboard).
 """
 
 import ctypes
+import logging
 import queue
 import threading
 import tkinter as tk
 from collections.abc import Callable
 from datetime import datetime
 from tkinter import ttk
+from types import TracebackType
 
 from moniteur.domaine.configuration_tests import ConfigurationTests
 from moniteur.domaine.registre_sites import RegistreSites
@@ -26,6 +28,8 @@ from moniteur.interface.presentateur_dashboard import (
     VERT,
     LigneDashboard,
 )
+
+logger = logging.getLogger(__name__)
 
 # Fonds pâles et texte noir : lisibles de loin, sans dépendre du thème.
 FONDS = {
@@ -80,6 +84,7 @@ class VueDashboardTk:
         """
         self.__racine = tk.Tk()
         couper_crochet_saisie()
+        self.__racine.report_callback_exception = self.__signaler_erreur
         self.__racine.title(titre)
         style = ttk.Style(self.__racine)
         style.configure("Treeview", font=("TkDefaultFont", 16),
@@ -116,6 +121,19 @@ class VueDashboardTk:
             queue.Queue()
         )
         self.__arret = threading.Event()
+
+    def __signaler_erreur(
+        self,
+        genre: type[BaseException],
+        erreur: BaseException,
+        trace: TracebackType | None,
+    ) -> None:
+        """Note une erreur d'un rappel de Tkinter, puis l'affiche."""
+        logger.error(
+            "Erreur imprévue dans le dashboard",
+            exc_info=(genre, erreur, trace),
+        )
+        tk.Tk.report_callback_exception(self.__racine, genre, erreur, trace)
 
     def definir_actions(
         self,

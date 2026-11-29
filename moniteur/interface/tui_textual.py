@@ -11,6 +11,7 @@ présentateur lui donne et lui transmet les actions. Les tests tournent
 dans un fil de travail du présentateur, pour que l'écran reste utilisable.
 """
 
+import logging
 import threading
 from collections.abc import Callable
 from datetime import datetime
@@ -41,6 +42,8 @@ COULEURS = {
     JAUNE: "yellow",
     AUCUNE: "",
 }
+
+logger = logging.getLogger(__name__)
 
 # Délai, en secondes, entre deux vérifications des échéances de test.
 INTERVALLE_REVEIL_S = 60
@@ -94,6 +97,22 @@ class MoniteurApp(App):
             self.__recevoir_lignes, self.__recevoir_message,
             self.__recevoir_vidage,
         )
+
+    def _handle_exception(self, error: Exception) -> None:
+        """Note dans le journal une erreur imprévue de l'application.
+
+        Textual intercepte lui-même ses erreurs : sans cette redéfinition
+        d'une méthode interne de Textual, elles n'atteindraient pas le
+        journal.
+
+        PRE : aucune.
+        POST : l'erreur est notée au niveau ERROR, avec sa trace, puis
+               traitée par Textual, qui ferme l'application.
+        """
+        logger.error(
+            "Erreur imprévue dans l'interface Textual", exc_info=error
+        )
+        super()._handle_exception(error)
 
     def compose(self) -> ComposeResult:
         """Construit l'écran : tableau, formulaire, boutons et raccourcis.

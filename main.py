@@ -24,6 +24,7 @@ import threading
 from datetime import datetime
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
+from types import TracebackType
 
 from moniteur.domaine.configuration_tests import ConfigurationTests
 from moniteur.domaine.registre_sites import RegistreSites
@@ -162,6 +163,46 @@ def activer_journal(dossier: Path, niveau: int) -> None:
         logging.getLogger().addHandler(logging.NullHandler())
 
 
+def capturer_erreurs_imprevues() -> None:
+    """Fait noter dans le journal toute erreur que personne n'intercepte.
+
+    Concerne le fil d'exécution principal et les autres fils. Les
+    interfaces Textual et Tkinter interceptent elles-mêmes leurs erreurs
+    et les notent de leur côté.
+
+    PRE : la fonction n'a pas encore été appelée.
+    POST : une erreur non interceptée est notée au niveau ERROR, avec sa
+           trace, puis traitée comme auparavant. Un arrêt demandé au
+           clavier (Ctrl+C) n'est pas noté.
+    """
+    ancien_principal = sys.excepthook
+    ancien_fil = threading.excepthook
+
+    def noter(
+        genre: type[BaseException],
+        erreur: BaseException,
+        trace: TracebackType | None,
+    ) -> None:
+        """Note une erreur du fil principal."""
+        if not issubclass(genre, KeyboardInterrupt):
+            logger.error("Erreur imprévue", exc_info=(genre, erreur, trace))
+        ancien_principal(genre, erreur, trace)
+
+    def noter_fil(details: threading.ExceptHookArgs) -> None:
+        """Note une erreur d'un autre fil."""
+        nom = "inconnu" if details.thread is None else details.thread.name
+        logger.error(
+            "Erreur imprévue dans le fil %s", nom,
+            exc_info=(
+                details.exc_type, details.exc_value, details.exc_traceback
+            ),
+        )
+        ancien_fil(details)
+
+    sys.excepthook = noter
+    threading.excepthook = noter_fil
+
+
 def lire_arguments() -> argparse.Namespace:
     """Lit les arguments de la ligne de commande et les renvoie.
 
@@ -279,10 +320,11 @@ def main() -> None:
 
     PRE : aucune.
     POST : configure le journal (voir activer_journal), qui note le
-           démarrage et l'arrêt. Crée les testeurs ICMP, TCP et HTTP, la
-           configuration (TIMEOUT_S, FENETRE_PERFORMANCE_MIN) et un
-           registre vide, auquel elle ajoute les sites d'essai si --demo
-           est présent.
+           démarrage, l'arrêt et les erreurs imprévues (voir
+           capturer_erreurs_imprevues). Crée les testeurs ICMP, TCP et
+           HTTP, la configuration (TIMEOUT_S, FENETRE_PERFORMANCE_MIN)
+           et un registre vide, auquel elle ajoute les sites d'essai si
+           --demo est présent.
            Lance ensuite l'interface choisie avec l'horloge système, et le
            dashboard si --dashboard est présent (voir
            lancer_avec_dashboard). Ne rend la main que lorsque
@@ -298,6 +340,7 @@ def main() -> None:
     activer_journal(
         arguments.dossier_logs, NIVEAUX_LOG[arguments.niveau_log]
     )
+    capturer_erreurs_imprevues()
     logger.info(
         "Démarrage : interface %s, dashboard %s",
         arguments.interface, "oui" if arguments.dashboard else "non",
