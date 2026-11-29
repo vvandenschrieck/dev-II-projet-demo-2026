@@ -87,7 +87,7 @@ class BatterieTests:
 
 
 if __name__ == "__main__":
-    from moniteur.domaine.enumerations import Couche, Verdict
+    from moniteur.domaine.enumerations import Couche
 
     instant = datetime(2026, 10, 17, 14, 30)
     mesure_ok = Mesure(instant, Couche.L7, Verdict.OK, 0.12, "200")

@@ -1,0 +1,2 @@
+# Outils de vérification, inutiles pour lancer l'application.
+flake8==7.5.0
