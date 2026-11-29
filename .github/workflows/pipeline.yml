@@ -24,5 +24,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      # textual n'est pas installé ici : la TUI simple doit s'en passer.
+      # Le choix « 0 » quitte aussitôt, sans accéder au réseau.
+      - name: Démarrage de la TUI simple sans textual
+        run: |
+          if python -c "import textual" 2>/dev/null; then
+            echo "textual est installé : le contrôle ne vérifierait rien."
+            exit 1
+          fi
+          echo 0 | python main.py
+
       - name: Tests unitaires
         run: python -m unittest discover -s tests -t .
